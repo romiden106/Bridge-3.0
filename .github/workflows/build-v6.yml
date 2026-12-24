@@ -1,0 +1,98 @@
+name: Build GlassBridge V6
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - 'android/**'
+      - '.github/workflows/build-v6.yml'
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Run GlassBridge V6 backend QA suite
+        run: python3 tests/test_backend.py
+      - name: Build GlassBridge V6 Android APK
+        working-directory: android
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlassBridge-V6-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build console-free standalone portable Windows EXE (HiDPI WebView2)
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          python -m pip install "pyinstaller>=6,<7" "pywebview>=5,<6"
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name GlassBridge --icon ui/icons/app.ico --add-data "ui;ui" --collect-all webview launcher.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item INSTALL_ADB_SCRCPY.bat,INSTALL_ADB_SCRCPY.ps1,SETUP_FIREWALL.bat,SETUP_FIREWALL.ps1,READ_ME_FIRST.txt dist/GlassBridge/
+      - name: Verify frozen V6 server health & clean shutdown
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $env:GB_PORT = '18765'
+          $p = Start-Process -FilePath (Resolve-Path dist/GlassBridge/GlassBridge.exe) -ArgumentList '--headless' -PassThru
+          try {
+            $ok = $false
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              try {
+                $r = Invoke-RestMethod http://127.0.0.1:18765/api/health -TimeoutSec 2
+                if ($r.app_version -like '6.*') { $ok = $true; break }
+              } catch {}
+            }
+            if (-not $ok) { throw "Frozen V6 server did not become healthy" }
+            $null = Invoke-RestMethod http://127.0.0.1:18765/api/shutdown -Method POST -Body '{}' -ContentType 'application/json'
+          } finally {
+            if (-not $p.HasExited) { $p.WaitForExit(5000) | Out-Null }
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          }
+          Get-ChildItem dist/GlassBridge -File | Where-Object {$_.Name -match '^(config|devices|vault|transfers|glassbridge\.pid)'} | Remove-Item -Force
+          Remove-Item dist/GlassBridge/logs -Recurse -Force -ErrorAction SilentlyContinue
+          Compress-Archive -Path dist/GlassBridge -DestinationPath GlassBridge_V6_Windows_Portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlassBridge-V6-Windows-Portable
+          path: desktop/GlassBridge_V6_Windows_Portable.zip
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build portable macOS .app bundle
+        working-directory: desktop
+        run: |
+          python3 -m pip install "pyinstaller>=6,<7" "pywebview>=5,<6" "rumps>=0.4,<1"
+          python3 -m PyInstaller --noconfirm --clean --windowed --onedir --name GlassBridge --add-data "ui:ui" --collect-all webview launcher.py
+          ditto -c -k --sequesterRsrc --keepParent dist/GlassBridge.app GlassBridge_V6_macOS_Portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlassBridge-V6-macOS-Portable
+          path: desktop/GlassBridge_V6_macOS_Portable.zip
+          if-no-files-found: error
