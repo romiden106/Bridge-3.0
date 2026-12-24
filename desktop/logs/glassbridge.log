@@ -1,0 +1,13 @@
+[2026-12-24 08:50:52] Starting GlassBridge 6.0.0 on port 8765 (UDP 8766), ip=10.249.30.80
+[2026-12-24 08:50:56] Warning: WindowsTray failed to register icon.
+[2026-12-24 08:50:56] Native WebView2 fallback: No module named 'webview'
+[2026-12-24 08:51:39] Paired device: RMX5061 (and_bd3c1a1b97c5) from 10.249.30.72
+[2026-12-24 08:51:39] Peer connected: RMX5061 (10.249.30.72)
+[2026-12-24 08:52:39] Peer disconnected: RMX5061 (10.249.30.72)
+[2026-12-24 08:53:07] Peer connected: RMX5061 (10.249.30.72)
+[2026-12-24 08:55:30] Peer disconnected: RMX5061 (10.249.30.72)
+[2026-12-24 08:55:37] Starting GlassBridge 6.0.0 on port 8765 (UDP 8766), ip=10.249.30.80
+[2026-12-24 08:55:41] Warning: WindowsTray failed to register icon.
+[2026-12-24 08:55:41] Native WebView2 fallback: No module named 'webview'
+[2026-12-24 08:55:41] Peer connected: RMX5061 (10.249.30.72)
+[2026-12-24 08:57:52] Peer disconnected: RMX5061 (10.249.30.72)

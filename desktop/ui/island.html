@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GlassBridge Dynamic Island</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #080b14;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", sans-serif;
+    color: #f8fafc;
+    -webkit-font-smoothing: antialiased;
+  }
+  .island {
+    width: 100%; height: 100%;
+    padding: 13px 15px;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(104, 236, 255, 0.22), transparent 52%),
+      radial-gradient(circle at 92% 100%, rgba(198, 138, 255, 0.20), transparent 55%),
+      linear-gradient(160deg, rgba(14, 18, 30, 0.98), rgba(8, 11, 20, 0.99));
+    border: 1.2px solid rgba(135, 228, 255, 0.36);
+    border-radius: 26px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 16px 40px rgba(0, 0, 0, 0.6);
+    cursor: grab;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .app-meta { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 11px; flex-shrink: 0;
+    background: linear-gradient(135deg, #38bdf8, #a855f7);
+    display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff;
+    box-shadow: 0 0 14px rgba(104, 236, 255, 0.45);
+  }
+  .app-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #7cebff; }
+  .sender { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .close-btn {
+    width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.08); color: #e2e8f0; font-size: 11px; cursor: pointer;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .close-btn:hover { background: rgba(255, 69, 58, 0.45); color: #fff; }
+  .body {
+    font-size: 12.5px; color: rgba(226, 235, 250, 0.84); line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .actions { display: flex; align-items: center; gap: 6px; }
+  .btn {
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.10);
+    color: #fff; font-family: inherit; font-size: 11.5px; font-weight: 650;
+    padding: 5px 11px; border-radius: 999px; cursor: pointer; transition: all 0.16s;
+  }
+  .btn:hover { background: rgba(255,255,255,0.22); transform: scale(1.03); }
+  .btn.pri { background: linear-gradient(135deg, #0ea5e9, #8b5cf6); border-color: rgba(255,255,255,0.32); }
+  .btn.danger { background: rgba(255,69,58,0.22); border-color: rgba(255,69,58,0.45); color: #fecaca; }
+  .reply-row { display: none; gap: 6px; margin-top: 2px; }
+  .reply-row.show { display: flex; }
+  .reply-row input {
+    flex: 1; height: 28px; border-radius: 999px; border: 1px solid rgba(124,235,255,0.4);
+    background: rgba(0,0,0,0.35); color: #fff; padding: 0 11px; font-size: 12px; outline: none; user-select: text;
+  }
+  .timer-bar { height: 2.5px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+  .timer-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #68ecff, #c68aff); transition: width 0.1s linear; }
+</style>
+</head>
+<body>
+<div class="island" id="island">
+  <div class="top">
+    <div class="app-meta">
+      <div class="avatar" id="av">GB</div>
+      <div style="min-width:0">
+        <div class="app-name" id="appName">GLASSBRIDGE</div>
+        <div class="sender" id="sender">Ready for Phone Alerts</div>
+      </div>
+    </div>
+    <button class="close-btn" title="Dismiss" onclick="dismissCurrent()">✕</button>
+  </div>
+  <div class="body" id="body">Drag this Dynamic Island anywhere on your screen. Hover to pause auto-dismiss.</div>
+  <div class="reply-row" id="replyRow">
+    <input id="replyIn" placeholder="Type quick reply…" onkeydown="if(event.key==='Enter')sendReply()" />
+    <button class="btn pri" onclick="sendReply()">Send</button>
+  </div>
+  <div class="actions" id="actions"></div>
+  <div class="timer-bar"><i id="bar"></i></div>
+</div>
+<script>
+let cur = null, hovered = false, remMs = 6500, totalMs = 6500;
+const $ = id => document.getElementById(id);
+
+$('island').addEventListener('mouseenter', () => { hovered = true; });
+$('island').addEventListener('mouseleave', () => { hovered = false; });
+
+setInterval(() => {
+  if (!cur || hovered) return;
+  remMs -= 100;
+  $('bar').style.width = Math.max(0, (remMs / totalMs) * 100) + '%';
+  if (remMs <= 0) hideIsland();
+}, 100);
+
+function hideIsland() {
+  cur = null;
+  $('replyRow').classList.remove('show');
+  if (window.pywebview?.api?.hide_island) window.pywebview.api.hide_island();
+}
+
+function showNotif(n) {
+  cur = n;
+  remMs = totalMs = 6800;
+  $('bar').style.width = '100%';
+  const app = n.app || 'Phone';
+  $('av').textContent = app.slice(0, 2).toUpperCase();
+  $('appName').textContent = `${app} · ${n.device || 'Android'}`;
+  $('sender').textContent = n.title || app;
+  $('body').textContent = n.text || 'New notification';
+  $('replyRow').classList.remove('show');
+  $('replyIn').value = '';
+
+  const acts = $('actions');
+  acts.innerHTML = '';
+  if (n.otp) {
+    const b = document.createElement('button');
+    b.className = 'btn pri';
+    b.textContent = `Copy OTP ${n.otp}`;
+    b.onclick = () => { navigator.clipboard?.writeText(n.otp); hideIsland(); };
+    acts.appendChild(b);
+  }
+  if (n.can_reply && n.key) {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = 'Quick Reply';
+    b.onclick = () => {
+      $('replyRow').classList.add('show');
+      if (window.pywebview?.api?.set_size) window.pywebview.api.set_size(390, 196);
+      $('replyIn').focus();
+    };
+    acts.appendChild(b);
+  }
+  const openBtn = document.createElement('button');
+  openBtn.className = 'btn';
+  openBtn.textContent = 'Open';
+  openBtn.onclick = () => { window.pywebview?.api?.open_main('alerts'); hideIsland(); };
+  acts.appendChild(openBtn);
+
+  if (n.key) {
+    const d = document.createElement('button');
+    d.className = 'btn danger';
+    d.textContent = 'Dismiss';
+    d.style.marginLeft = 'auto';
+    d.onclick = dismissCurrent;
+    acts.appendChild(d);
+  }
+  if (window.pywebview?.api?.set_size) window.pywebview.api.set_size(386, 158);
+  if (window.pywebview?.api?.show_island) window.pywebview.api.show_island();
+}
+
+async function sendReply() {
+  if (!cur?.key) return;
+  const txt = $('replyIn').value.trim();
+  if (!txt) return;
+  await fetch('/api/phone/reply', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: cur.key, text: txt, device_id: cur.device_id || '' })
+  });
+  hideIsland();
+}
+
+async function dismissCurrent() {
+  if (cur?.key) {
+    fetch('/api/phone/dismiss', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: cur.key, device_id: cur.device_id || '' })
+    }).catch(() => {});
+  }
+  hideIsland();
+}
+
+function connect() {
+  const es = new EventSource('/api/events?kind=island');
+  es.addEventListener('phone_notification', e => {
+    const n = JSON.parse(e.data);
+    if (n.bubble !== false) showNotif(n);
+  });
+  es.addEventListener('handoff', e => {
+    const h = JSON.parse(e.data);
+    showNotif({ app: 'Handoff', title: 'Continue from ' + (h.device || 'Phone'), text: h.url, device: 'Link' });
+  });
+  es.onerror = () => { es.close(); setTimeout(connect, 3000); };
+}
+connect();
+</script>
+</body>
+</html>

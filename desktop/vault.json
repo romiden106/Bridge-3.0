@@ -1,0 +1,53 @@
+[
+  {
+    "id": "1798083413509-9371",
+    "event_id": "a21d256d1c8b4cea",
+    "hash": "e58dbdedbb037985bbb70eb9",
+    "origin_id": "b1bfe5c679ad",
+    "text": "name: Build GlassBridge V6\non:\n  workflow_dispatch:\n  push:\n    paths:\n      - 'desktop/**'\n      - 'android/**'\n      - '.github/workflows/build-v6.yml'\npermissions:\n  contents: read\njobs:\n  android:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n      - uses: android-actions/setup-android@v3\n      - run: sdkmanager \"platforms;android-35\" \"build-tools;35.0.0\"\n      - uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: '8.7'\n      - name: Run GlassBridge V6 backend QA suite\n        run: python3 tests/test_backend.py\n      - name: Build GlassBridge V6 Android APK\n        working-directory: android\n        run: gradle :app:assembleDebug --no-daemon --stacktrace\n      - uses: actions/upload-artifact@v4\n        with:\n          name: GlassBridge-V6-Android-APK\n          path: android/app/build/outputs/apk/debug/app-debug.apk\n          if-no-files-found: error\n\n  windows:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - name: Build console-free standalone portable Windows EXE (HiDPI WebView2)\n        working-directory: desktop\n        shell: pwsh\n        run: |\n          python -m pip install \"pyinstaller>=6,<7\" \"pywebview>=5,<6\"\n          python -m PyInstaller --noconfirm --clean --windowed --onedir --name GlassBridge --icon ui/icons/app.ico --add-data \"ui;ui\" --collect-all webview launcher.py\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          Copy-Item INSTALL_ADB_SCRCPY.bat,INSTALL_ADB_SCRCPY.ps1,SETUP_FIREWALL.bat,SETUP_FIREWALL.ps1,READ_ME_FIRST.txt dist/GlassBridge/\n      - name: Verify frozen V6 server health & clean shutdown\n        working-directory: desktop\n        shell: pwsh\n        run: |\n          $env:GB_PORT = '18765'\n          $p = Start-Process -FilePath (Resolve-Path dist/GlassBridge/GlassBridge.exe) -ArgumentList '--headless' -PassThru\n          try {\n            $ok = $false\n            for ($i=0; $i -lt 30; $i++) {\n              Start-Sleep -Seconds 1\n              try {\n                $r = Invoke-RestMethod http://127.0.0.1:18765/api/health -TimeoutSec 2\n                if ($r.app_version -like '6.*') { $ok = $true; break }\n              } catch {}\n            }\n            if (-not $ok) { throw \"Frozen V6 server did not become healthy\" }\n            $null = Invoke-RestMethod http://127.0.0.1:18765/api/shutdown -Method POST -Body '{}' -ContentType 'application/json'\n          } finally {\n            if (-not $p.HasExited) { $p.WaitForExit(5000) | Out-Null }\n            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }\n          }\n          Get-ChildItem dist/GlassBridge -File | Where-Object {$_.Name -match '^(config|devices|vault|transfers|glassbridge\\.pid)'} | Remove-Item -Force\n          Remove-Item dist/GlassBridge/logs -Recurse -Force -ErrorAction SilentlyContinue\n          Compress-Archive -Path dist/GlassBridge -DestinationPath GlassBridge_V6_Windows_Portable.zip\n      - uses: actions/upload-artifact@v4\n        with:\n          name: GlassBridge-V6-Windows-Portable\n          path: desktop/GlassBridge_V6_Windows_Portable.zip\n          if-no-files-found: error\n\n  macos:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - name: Build portable macOS .app bundle\n        working-directory: desktop\n        run: |\n          python3 -m pip install \"pyinstaller>=6,<7\" \"pywebview>=5,<6\" \"rumps>=0.4,<1\"\n          python3 -m PyInstaller --noconfirm --clean --windowed --onedir --name GlassBridge --add-data \"ui:ui\" --collect-all webview launcher.py\n          ditto -c -k --sequesterRsrc --keepParent dist/GlassBridge.app GlassBridge_V6_macOS_Portable.zip\n      - uses: actions/upload-artifact@v4\n        with:\n          name: GlassBridge-V6-macOS-Portable\n          path: desktop/GlassBridge_V6_macOS_Portable.zip\n          if-no-files-found: error\n",
+    "source": "pc",
+    "kind": "code",
+    "auto": true,
+    "sensitive": false,
+    "sensitive_reason": "",
+    "ts": "09:06",
+    "date": "Dec 24",
+    "pinned": false,
+    "favorite": false,
+    "target_ids": []
+  },
+  {
+    "id": "1798083400445-49c9",
+    "event_id": "12a849d221c64eeb",
+    "hash": "39b43bd86357a848ac720c19",
+    "origin_id": "b1bfe5c679ad",
+    "text": "build-v6",
+    "source": "pc",
+    "kind": "text",
+    "auto": true,
+    "sensitive": false,
+    "sensitive_reason": "",
+    "ts": "09:06",
+    "date": "Dec 24",
+    "pinned": false,
+    "favorite": false,
+    "target_ids": []
+  },
+  {
+    "id": "1798083390081-fafd",
+    "event_id": "7655a490ca034e59",
+    "hash": "6df3b8adb379aeb934b88684",
+    "origin_id": "b1bfe5c679ad",
+    "text": ".github/workflows/build-v5.yml",
+    "source": "pc",
+    "kind": "text",
+    "auto": true,
+    "sensitive": false,
+    "sensitive_reason": "",
+    "ts": "09:06",
+    "date": "Dec 24",
+    "pinned": false,
+    "favorite": false,
+    "target_ids": []
+  }
+]

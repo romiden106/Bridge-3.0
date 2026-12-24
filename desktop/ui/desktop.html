@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GlassBridge V6</title>
+<link rel="icon" type="image/png" href="/icons/icon-192.png" />
+<style>
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: "SF Mono", "Cascadia Code", Consolas, monospace;
+  --radius: 22px;
+  --blur: 28px;
+  --accent: #68ecff;
+  --accent2: #c68aff;
+  --green: #4ade80;
+  --amber: #facc15;
+  --red: #fb7185;
+  --text: #f8fafc;
+  --muted: rgba(203, 218, 240, 0.72);
+  --surface: rgba(20, 26, 44, 0.54);
+  --surface-hi: rgba(30, 40, 66, 0.72);
+  --input-bg: rgba(7, 10, 18, 0.56);
+  --border: rgba(145, 225, 255, 0.20);
+  --border-hi: rgba(145, 225, 255, 0.42);
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --bg:
+    radial-gradient(ellipse 75% 55% at 10% -5%, rgba(56, 189, 248, 0.26), transparent 58%),
+    radial-gradient(ellipse 65% 55% at 92% 105%, rgba(168, 85, 247, 0.24), transparent 58%),
+    linear-gradient(155deg, #070a12 0%, #0c1222 50%, #070910 100%);
+}
+body[data-theme="arctic"] {
+  --text: #0f172a; --muted: rgba(30, 41, 59, 0.68);
+  --surface: rgba(255, 255, 255, 0.72); --surface-hi: rgba(255, 255, 255, 0.90);
+  --input-bg: rgba(15, 23, 42, 0.06); --border: rgba(15, 23, 42, 0.12); --border-hi: rgba(10, 132, 255, 0.45);
+  --accent: #007aff; --accent2: #9333ea;
+  --bg: linear-gradient(155deg, #eef4fc 0%, #e2ebf8 50%, #f1f5fb 100%);
+}
+body[data-theme="oled"] { --bg: #030407; --surface: rgba(16, 18, 26, 0.72); --surface-hi: rgba(24, 28, 40, 0.88); }
+body[data-theme="aurora"] {
+  --accent: #ff8ed4; --accent2: #68ecff;
+  --bg: radial-gradient(ellipse 80% 60% at 15% 0%, rgba(236, 72, 153, 0.26), transparent 60%), radial-gradient(ellipse 75% 60% at 90% 100%, rgba(56, 189, 248, 0.24), transparent 60%), #0a0814;
+}
+body[data-theme="emerald"] {
+  --accent: #34d399; --accent2: #38bdf8;
+  --bg: radial-gradient(ellipse 80% 60% at 20% 0%, rgba(16, 185, 129, 0.24), transparent 60%), #06120f;
+}
+body[data-theme="cyber"] {
+  --accent: #22d3ee; --accent2: #f43f5e;
+  --bg: radial-gradient(ellipse 80% 60% at 12% 0%, rgba(34, 211, 238, 0.22), transparent 55%), radial-gradient(ellipse 70% 55% at 88% 100%, rgba(244, 63, 94, 0.22), transparent 55%), #070812;
+}
+body[data-theme="tahoe"] {
+  --accent: #7dd3fc; --accent2: #94a3b8;
+  --bg: radial-gradient(ellipse 90% 55% at 45% -8%, rgba(186, 214, 238, 0.30), transparent 60%), linear-gradient(170deg, #16212d 0%, #0d141d 100%);
+}
+body.low-power *, body.low-power *::before { animation-duration: 0.01ms !important; transition-duration: 50ms !important; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  font-family: var(--font); color: var(--text);
+  background: var(--bg); background-color: #070a12;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Spatial App Container */
+.app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+
+/* Top Spatial Command Bar (Replaces old sidebar-heavy layout!) */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 16px;
+  background: rgba(10, 14, 26, 0.55);
+  backdrop-filter: blur(var(--blur)) saturate(175%);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0; z-index: 40;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { width: 32px; height: 32px; border-radius: 10px; box-shadow: 0 0 18px rgba(104, 236, 255, 0.4); }
+.brand-title { font-weight: 760; font-size: 14.5px; letter-spacing: -0.02em; }
+.brand-sub { font-size: 11px; color: var(--muted); }
+
+/* Floating Spatial Pill Nav */
+.pill-nav {
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px; border-radius: 999px;
+  background: var(--input-bg); border: 1px solid var(--border);
+  overflow-x: auto;
+}
+.pill-nav button {
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  font-family: inherit; font-size: 12.2px; font-weight: 620;
+  padding: 6px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  transition: all 0.2s var(--spring);
+}
+.pill-nav button:hover { color: var(--text); background: rgba(255,255,255,0.08); }
+.pill-nav button.active {
+  color: #fff;
+  background: linear-gradient(135deg, rgba(14,165,233,0.48), rgba(168,85,247,0.48));
+  border-color: rgba(255,255,255,0.34);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), 0 4px 16px rgba(104,236,255,0.20);
+}
+
+.top-actions { display: flex; align-items: center; gap: 7px; }
+.size-pills {
+  display: flex; gap: 2px; padding: 3px; border-radius: 999px;
+  background: var(--input-bg); border: 1px solid var(--border);
+}
+.size-pills button {
+  border: none; background: transparent; color: var(--muted); font-size: 11px; font-weight: 650;
+  padding: 4px 8px; border-radius: 999px; cursor: pointer;
+}
+.size-pills button.active, .size-pills button:hover { background: rgba(255,255,255,0.18); color: var(--text); }
+
+/* Main Scrollable Canvas */
+.canvas { flex: 1; overflow-y: auto; padding: 16px 20px 24px; min-height: 0; }
+.canvas::-webkit-scrollbar { width: 6px; }
+.canvas::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 99px; }
+
+.view { display: none; flex-direction: column; gap: 14px; animation: popIn 0.22s var(--spring); }
+.view.active { display: flex; }
+@keyframes popIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Spatial Liquid Glass Cards */
+.bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+.span-4 { grid-column: span 4; }
+.span-5 { grid-column: span 5; }
+.span-6 { grid-column: span 6; }
+.span-7 { grid-column: span 7; }
+.span-8 { grid-column: span 8; }
+.span-12 { grid-column: span 12; }
+@media (max-width: 860px) { .span-4, .span-5, .span-6, .span-7, .span-8 { grid-column: span 12; } }
+
+.card {
+  position: relative;
+  background: var(--surface);
+  backdrop-filter: blur(var(--blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 14px 36px rgba(0,0,0,0.32);
+  transition: border-color 0.22s, transform 0.22s var(--spring), box-shadow 0.22s;
+}
+.card:hover { border-color: var(--border-hi); box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 18px 44px rgba(0,0,0,0.40); }
+.card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.card-title { font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.sub { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+/* Tactile Pill Sliders */
+.pill-slider {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-radius: 999px;
+  background: var(--input-bg); border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+.pill-slider label { font-size: 12px; font-weight: 620; min-width: 108px; }
+.pill-slider input[type=range] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+.pill-slider span { font-size: 12px; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; color: var(--muted); }
+
+/* Liquid Media Capsule */
+.media-capsule {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px;
+  border-radius: 999px; background: var(--input-bg); border: 1px solid var(--border);
+}
+.m-btn {
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid transparent;
+  background: rgba(255,255,255,0.08); color: var(--text); font-size: 14px; cursor: pointer;
+  transition: transform 0.18s var(--spring), background 0.16s;
+}
+.m-btn:hover { background: rgba(255,255,255,0.20); transform: scale(1.08); }
+.m-btn.play { width: 42px; height: 42px; background: #fff; color: #0a0f1d; font-weight: 800; box-shadow: 0 0 18px rgba(255,255,255,0.45); }
+
+/* Glass Buttons & Inputs */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: rgba(255,255,255,0.09); color: var(--text); font-family: inherit;
+  font-size: 12.2px; font-weight: 620; cursor: pointer; white-space: nowrap;
+  transition: all 0.18s var(--spring);
+}
+.btn:hover { background: rgba(255,255,255,0.18); border-color: var(--border-hi); transform: translateY(-1px); }
+.btn.pri { background: linear-gradient(135deg, rgba(14,165,233,0.72), rgba(168,85,247,0.72)); border-color: rgba(255,255,255,0.40); color: #fff; box-shadow: 0 6px 20px rgba(14,165,233,0.28); }
+.btn.danger { background: rgba(244,63,94,0.20); border-color: rgba(244,63,94,0.48); color: #fecdd3; }
+.btn.sm { padding: 5px 10px; font-size: 11.5px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inp, select, textarea {
+  background: var(--input-bg); border: 1px solid var(--border); border-radius: 14px;
+  color: var(--text); padding: 9px 12px; font-family: inherit; font-size: 12.5px; outline: none; user-select: text;
+}
+.inp:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(104,236,255,0.18); }
+
+/* Toggle Switch */
+.tg-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+}
+.sw { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+.sw input { opacity: 0; width: 0; height: 0; }
+.sw span { position: absolute; inset: 0; border-radius: 999px; background: rgba(255,255,255,0.16); cursor: pointer; transition: 0.22s var(--spring); }
+.sw span:before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: 0.22s var(--spring); }
+.sw input:checked + span { background: linear-gradient(135deg, #38bdf8, #a855f7); }
+.sw input:checked + span:before { transform: translateX(18px); }
+
+/* Dropzone */
+.drop {
+  border: 1.5px dashed var(--border-hi); border-radius: 18px; padding: 26px 16px;
+  text-align: center; background: rgba(104,236,255,0.05); cursor: pointer;
+  transition: all 0.2s var(--spring);
+}
+.drop:hover, .drop.over { background: rgba(104,236,255,0.16); border-color: var(--accent); transform: scale(1.01); }
+
+/* Items & Badges */
+.item {
+  padding: 11px 13px; border-radius: 15px; background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.09); margin-bottom: 8px;
+}
+.badge { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(104,236,255,0.16); color: var(--accent); }
+.badge.ok { background: rgba(74,222,128,0.18); color: var(--green); }
+.badge.warn { background: rgba(250,204,21,0.18); color: var(--amber); }
+
+.qr-wrap { width: 170px; height: 170px; background: #fff; border-radius: 16px; padding: 8px; flex-shrink: 0; }
+.qr-wrap svg { width: 100%; height: 100%; }
+.code-xl { font-family: var(--mono); font-size: 30px; font-weight: 800; letter-spacing: 6px; color: var(--accent); }
+
+/* Mini Dynamic Pill Mode (Never traps user!) */
+body.mode-mini .pill-nav, body.mode-mini .canvas { display: none; }
+body.mode-mini .mini-bar { display: flex; }
+.mini-bar { display: none; padding: 10px 14px; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Right-Click Context Menu & Toast */
+.ctx {
+  position: fixed; z-index: 9999; min-width: 210px; padding: 6px; border-radius: 16px;
+  background: rgba(12, 16, 28, 0.96); backdrop-filter: blur(28px);
+  border: 1px solid var(--border-hi); box-shadow: 0 20px 52px rgba(0,0,0,0.65);
+  display: none; flex-direction: column; gap: 2px;
+}
+.ctx.show { display: flex; }
+.ctx button {
+  border: none; background: transparent; color: #f8fafc; font-family: inherit; font-size: 12.2px; font-weight: 560;
+  padding: 8px 11px; border-radius: 10px; text-align: left; cursor: pointer;
+}
+.ctx button:hover { background: rgba(104,236,255,0.20); }
+.ctx button.danger:hover { background: rgba(244,63,94,0.28); color: #fecdd3; }
+.toast {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+  opacity: 0; pointer-events: none; z-index: 999;
+  padding: 9px 18px; border-radius: 999px; background: rgba(12, 17, 30, 0.94);
+  border: 1px solid var(--border-hi); color: #fff; font-size: 12.5px; font-weight: 620;
+  box-shadow: 0 14px 36px rgba(0,0,0,0.5); transition: all 0.24s var(--spring);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body data-theme="spatial">
+<input type="file" id="filePicker" multiple hidden onchange="uploadFiles(this.files)" />
+<div id="toast" class="toast">Ready</div>
+<div id="ctx" class="ctx"></div>
+
+<div class="app">
+  <!-- TOP FLOATING SPATIAL COMMAND BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icons/icon-192.png" alt="GlassBridge V6" />
+      <div>
+        <div class="brand-title">GlassBridge V6</div>
+        <div class="brand-sub" id="connSub">Ready · Spatial Continuity</div>
+      </div>
+    </div>
+
+    <nav class="pill-nav">
+      <button class="active" data-v="home" onclick="go('home')">🫧 Hub</button>
+      <button data-v="clip" onclick="go('clip')">📋 Clipboard</button>
+      <button data-v="alerts" onclick="go('alerts')">🔔 Dynamic Alerts</button>
+      <button data-v="files" onclick="go('files')">📎 Files</button>
+      <button data-v="adb" onclick="go('adb')">📱 ADB & Mirror</button>
+      <button data-v="pair" onclick="go('pair')">🔗 Pair & Remote</button>
+      <button data-v="studio" onclick="go('studio')">🎨 Glass Studio</button>
+    </nav>
+
+    <div class="top-actions">
+      <div class="size-pills" title="Physical Window Layout">
+        <button data-s="mini" onclick="setSize('mini')">Mini</button>
+        <button data-s="small" onclick="setSize('small')">S</button>
+        <button data-s="medium" class="active" onclick="setSize('medium')">M</button>
+        <button data-s="full" onclick="setSize('full')">Full</button>
+      </div>
+      <button class="btn sm pri" onclick="$('filePicker').click()">+ Send</button>
+      <button class="btn sm danger" title="Quit GlassBridge, Tray, Island & Dock Completely" onclick="quitAll()">⏻ Quit</button>
+    </div>
+  </header>
+
+  <!-- MINI PILL QUICK BAR -->
+  <div class="mini-bar">
+    <button class="btn sm pri" onclick="$('filePicker').click()">📎 Drop File</button>
+    <button class="btn sm" onclick="pushClipNow()">📋 Sync Clip</button>
+    <button class="btn sm" onclick="launchMirror('ghost')">🌙 Ghost</button>
+    <button class="btn sm" onclick="setSize('medium')">Expand ↗</button>
+  </div>
+
+  <!-- MAIN SPATIAL WORKSPACE -->
+  <main class="canvas">
+    <!-- 1. HUB -->
+    <section class="view active" id="v-home">
+      <div class="bento">
+        <!-- Connected Phone Telemetry & Remote Controls -->
+        <div class="card span-6">
+          <div class="card-hdr">
+            <span class="card-title">📱 Connected Phone Hub</span>
+            <button class="btn sm pri" onclick="go('pair')">+ Pair Phone</button>
+          </div>
+          <div id="phoneHubList" class="sub" style="margin-bottom:10px">Scanning hotspot, Wi-Fi & Tailscale…</div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn sm" onclick="phoneCmd('find_phone')">🔔 Find My Phone</button>
+            <button class="btn sm" onclick="phoneCmd('flashlight')">🔦 Flashlight</button>
+            <button class="btn sm" onclick="phoneCmd('dnd_toggle')">🌙 Toggle DND</button>
+            <button class="btn sm" onclick="launchMirror('ghost')">👻 Ghost Mirror</button>
+          </div>
+          <div class="pill-slider" style="margin-top:10px;margin-bottom:0">
+            <label>Phone Volume</label>
+            <input type="range" id="phoneVolSl" min="0" max="100" value="60" oninput="onPhoneVol(this.value)" />
+            <span id="phoneVolVal">60%</span>
+          </div>
+        </div>
+
+        <!-- Instant Native Laptop Hardware Controls (Zero-Lag Persistent Worker!) -->
+        <div class="card span-6">
+          <div class="card-hdr">
+            <span class="card-title">⚡ Instant Laptop Controls</span>
+            <div class="media-capsule">
+              <button class="m-btn" onclick="mediaAct('prev')" title="Previous">⏮</button>
+              <button class="m-btn play" onclick="mediaAct('play_pause')" title="Play/Pause">▶</button>
+              <button class="m-btn" onclick="mediaAct('next')" title="Next">⏭</button>
+            </div>
+          </div>
+          <div class="pill-slider">
+            <label>Laptop Audio</label>
+            <input type="range" id="volSl" min="0" max="100" value="50" oninput="onVol(this.value)" />
+            <span id="volVal">--</span>
+          </div>
+          <div class="pill-slider">
+            <label>Display Brightness</label>
+            <input type="range" id="briSl" min="10" max="100" value="80" oninput="onBri(this.value)" />
+            <span id="briVal">--</span>
+          </div>
+          <div class="row">
+            <button class="btn sm" onclick="powerAct('screenshot')">📸 Shot PC → Phone</button>
+            <button class="btn sm" onclick="powerAct('screen_off')">💤 Sleep Display</button>
+            <button class="btn sm" onclick="powerAct('lock')">🔒 Lock PC</button>
+            <button class="btn sm" id="lpBtn" onclick="toggleLowPower()">⚡ Low Power</button>
+          </div>
+        </div>
+
+        <!-- Live Universal Clipboard Card -->
+        <div class="card span-5">
+          <div class="card-hdr">
+            <span class="card-title">📋 Instant Universal Clipboard</span>
+            <button class="btn sm pri" onclick="unlockBgClip()">⚡ Unlock Phone Auto-Copy</button>
+          </div>
+          <div class="item" id="liveClipBox" style="font-size:12.5px;max-height:68px;overflow:hidden;user-select:text">Copy anything on PC or Phone — beams instantly.</div>
+          <div class="row" style="margin-top:8px">
+            <input class="inp" id="quickClipIn" style="flex:1" placeholder="Push text or URL to phone…" onkeydown="if(event.key==='Enter')sendQuickClip()" />
+            <button class="btn sm pri" onclick="sendQuickClip()">Push</button>
+            <button class="btn sm" onclick="sendHandoff()">🌐 Open on Phone</button>
+          </div>
+        </div>
+
+        <!-- Fast File Dropzone -->
+        <div class="card span-7">
+          <div class="card-hdr">
+            <span class="card-title">📎 Original-Quality File Beam</span>
+            <button class="btn sm" onclick="powerAct('open_folder')">📂 Open Folder</button>
+          </div>
+          <div class="drop" id="dz" onclick="$('filePicker').click()">
+            <b>Drop photos, 4K videos, APKs, or documents anywhere</b>
+            <div class="sub" style="margin-top:4px">Zero compression · SHA-256 verified · full hotspot/LAN speed</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. UNIVERSAL CLIPBOARD STUDIO -->
+    <section class="view" id="v-clip">
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <span class="card-title">Instant Background Clipboard (No App Opening Needed)</span>
+            <div class="sub">Android 10+ restricts background clipboard reads by default. Click the 1-time unlock button below while your phone is connected to ADB (USB or Wireless) so copies in WhatsApp/Chrome/Instagram beam to your laptop automatically!</div>
+          </div>
+          <button class="btn pri" onclick="unlockBgClip()">🔓 1-Click Unlock Phone Background Clipboard</button>
+        </div>
+        <div class="row">
+          <input class="inp" id="clipCompose" style="flex:1" placeholder="Write or paste snippet, prompt, or link to beam to phone…" onkeydown="if(event.key==='Enter')pushComposedClip()" />
+          <button class="btn pri" onclick="pushComposedClip()">Send to Phone</button>
+          <button class="btn" onclick="pushClipNow()">Pull PC Clipboard</button>
+          <button class="btn danger" onclick="clearClips()">Clear Unpinned</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><span class="card-title">Clipboard Vault History</span><button class="btn sm" onclick="loadClips()">↻ Refresh</button></div>
+        <div id="clipList" class="sub">Loading clipboard history…</div>
+      </div>
+    </section>
+
+    <!-- 3. IPHONE DYNAMIC ISLAND & NOTIFICATION CENTER -->
+    <section class="view" id="v-alerts">
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <span class="card-title">🔔 iPhone Dynamic Island & Native Windows 11 Notifications</span>
+            <div class="sub">Hover over the floating Dynamic Island to pause auto-dismiss, drag it anywhere, send inline Quick Replies, or 1-click Copy OTPs.</div>
+          </div>
+          <div class="row">
+            <button class="btn sm pri" onclick="testIsland()">✨ Preview Dynamic Island</button>
+            <button class="btn sm" onclick="setIslandPos('top_center')">Top-Center</button>
+            <button class="btn sm" onclick="setIslandPos('top_right')">Top-Right</button>
+          </div>
+        </div>
+        <div class="bento" style="margin-top:8px">
+          <div class="tg-row span-6"><div><b>Dynamic Island Overlay</b><div class="sub">Crisp HiDPI floating alert pill</div></div><label class="sw"><input type="checkbox" id="tgIsland" checked onchange="patchCfg({island_enabled:this.checked})" /><span></span></label></div>
+          <div class="tg-row span-6"><div><b>Opt-In OTP Detection</b><div class="sub">Never written to disk history</div></div><label class="sw"><input type="checkbox" id="tgOtp" onchange="patchCfg({otp_forwarding:this.checked})" /><span></span></label></div>
+          <div class="tg-row span-6"><div><b>Auto-Copy OTP + 60s Wipe</b><div class="sub">Ready for instant Ctrl+V</div></div><label class="sw"><input type="checkbox" id="tgOtpAuto" onchange="patchCfg({otp_auto_copy:this.checked})" /><span></span></label></div>
+          <div class="tg-row span-6"><div><b>Privacy & Silent Mode</b><div class="sub">Hide message previews on screen</div></div><label class="sw"><input type="checkbox" id="tgPriv" onchange="patchCfg({notification_privacy:this.checked})" /><span></span></label></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><span class="card-title">Recent Phone Notifications</span><button class="btn sm" onclick="loadAlerts()">↻ Refresh</button></div>
+        <div id="alertList" class="sub">No phone notifications yet.</div>
+      </div>
+    </section>
+
+    <!-- 4. FILES -->
+    <section class="view" id="v-files">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Transfers (From Phone & To Phone)</span>
+          <div class="row">
+            <button class="btn sm pri" onclick="$('filePicker').click()">+ Send Files</button>
+            <button class="btn sm" onclick="powerAct('open_folder')">📂 Open Folder</button>
+            <button class="btn sm" onclick="loadFiles()">↻ Refresh</button>
+          </div>
+        </div>
+        <div id="fileList" class="sub">Loading transfers…</div>
+      </div>
+    </section>
+
+    <!-- 5. EASY ADB & SCRCPY v5.2 MIRRORING -->
+    <section class="view" id="v-adb">
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <span class="card-title">📱 Wireless ADB & Screen Mirroring (scrcpy v5.2)</span>
+            <div class="sub" id="adbStat">Checking ADB & scrcpy…</div>
+          </div>
+          <button class="btn sm" onclick="loadAdb()">↻ Detect Phone</button>
+        </div>
+        <div class="row" style="margin-bottom:12px">
+          <button class="btn pri" onclick="launchMirror('normal')">📱 Live Mirror</button>
+          <button class="btn pri" onclick="launchMirror('ghost')">🌙 Ghost Mirror (Screen Off)</button>
+          <button class="btn" onclick="launchMirror('camera')">🎥 Back Camera Webcam</button>
+          <button class="btn" onclick="launchMirror('camera_front')">🤳 Front Camera</button>
+          <button class="btn" onclick="adbShot()">📸 Phone Screenshot</button>
+          <button class="btn danger" onclick="stopMirror()">⏹ Stop Mirror</button>
+        </div>
+        <div class="item">
+          <b style="font-size:12.5px">3-Step Easy Wireless Pairing (Zero Terminal Commands)</b>
+          <div class="sub" style="margin:5px 0 9px">1. On phone: <b>Developer Options → Wireless Debugging → Pair device with pairing code</b>.<br/>2. Type IP:Port and 6-digit code below and click Pair:</div>
+          <div class="row">
+            <input class="inp" id="adbAddr" placeholder="192.168.43.1:37215" style="width:190px" />
+            <input class="inp" id="adbCode" placeholder="6-digit code" style="width:120px" />
+            <button class="btn pri" onclick="adbPair()">Pair Automatically</button>
+            <button class="btn" onclick="adbDiscover()">🔍 Auto-Discover</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PAIR & AWAY-FROM-HOME -->
+    <section class="view" id="v-pair">
+      <div class="bento">
+        <div class="card span-6">
+          <div class="card-hdr">
+            <span class="card-title">🔗 Super Easy Pairing (QR or 6-Digit Code)</span>
+            <button class="btn sm" onclick="rotateCode()">↻ New Code</button>
+          </div>
+          <div class="row" style="align-items:flex-start;gap:16px">
+            <div class="qr-wrap" id="qrBox">Loading QR…</div>
+            <div>
+              <div class="sub">One-Time 6-Digit Code</div>
+              <div class="code-xl" id="pairCode">------</div>
+              <div class="sub" style="margin:6px 0 10px">Works offline on <b>Phone Hotspot</b>, Wi-Fi, or over mobile data via <b>Tailscale / Tunnel</b>.</div>
+              <div class="row">
+                <button class="btn sm pri" onclick="rotateCode('personal')">Personal (All)</button>
+                <button class="btn sm" onclick="rotateCode('studio')">Studio (Files)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card span-6">
+          <div class="card-hdr"><span class="card-title">🌐 Away-From-Home / Internet Mode</span><button class="btn sm" onclick="loadTunnel()">↻ Check</button></div>
+          <div id="tunnelBox" class="sub" style="margin-bottom:12px">Checking Tailscale & Quick Tunnel…</div>
+          <div class="row">
+            <button class="btn pri" onclick="startTunnel()">🌐 Start Internet Quick Tunnel</button>
+            <button class="btn" onclick="stopTunnel()">Stop Tunnel</button>
+          </div>
+        </div>
+
+        <div class="card span-12">
+          <div class="card-hdr"><span class="card-title">Trusted Paired Devices & Permissions</span></div>
+          <div id="pairedDevicesList" class="sub">Loading paired devices…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. SPATIAL GLASS STUDIO & ALL TOGGLES -->
+    <section class="view" id="v-studio">
+      <div class="bento">
+        <div class="card span-6">
+          <div class="card-hdr"><span class="card-title">🎨 Spatial Liquid Glass Customizer</span></div>
+          <div class="row" style="margin-bottom:12px">
+            <button class="btn sm" onclick="setTheme('spatial')">🫧 Spatial Prism</button>
+            <button class="btn sm" onclick="setTheme('arctic')">❄️ Frosted Light</button>
+            <button class="btn sm" onclick="setTheme('oled')">🖤 OLED Obsidian</button>
+            <button class="btn sm" onclick="setTheme('aurora')">🌌 Aurora Rose</button>
+            <button class="btn sm" onclick="setTheme('cyber')">⚡ Cyber Glass</button>
+            <button class="btn sm" onclick="setTheme('emerald')">🌿 Emerald</button>
+            <button class="btn sm" onclick="setTheme('tahoe')">🏔 Tahoe Slate</button>
+          </div>
+          <div class="pill-slider">
+            <label>Window See-Through</label>
+            <input type="range" id="winOpSl" min="50" max="100" value="94" oninput="onWinOp(this.value)" />
+            <span id="winOpVal">94%</span>
+          </div>
+          <div class="pill-slider">
+            <label>Glass Blur</label>
+            <input type="range" id="blurSl" min="8" max="44" value="28" oninput="onBlur(this.value)" />
+            <span id="blurVal">28px</span>
+          </div>
+          <div class="pill-slider">
+            <label>Corner Roundness</label>
+            <input type="range" id="radSl" min="8" max="32" value="22" oninput="onRad(this.value)" />
+            <span id="radVal">22px</span>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn pri" onclick="createShortcut()">🖥 Create Desktop Shortcut</button>
+            <button class="btn" onclick="post('/api/ui/dock',{action:'show'})">✨ Show Edge Dock</button>
+            <button class="btn" onclick="post('/api/ui/dock',{action:'hide'})">Hide Dock</button>
+          </div>
+        </div>
+
+        <div class="card span-6">
+          <div class="card-hdr"><span class="card-title">⚙ Feature Toggles & System</span></div>
+          <div id="allToggles" style="display:flex;flex-direction:column;gap:7px"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+let CFG = {}, ACTIVE_DEV = '';
+
+async function api(p, body = null) {
+  const o = body !== null ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method: 'GET' };
+  const r = await fetch(p, o);
+  return (r.headers.get('Content-Type') || '').includes('json') ? await r.json() : await r.text();
+}
+async function post(p, b) { const r = await api(p, b || {}); if (r.message || r.error) toast(r.message || r.error); return r; }
+
+let toastT = null;
+function toast(m) {
+  $('toast').textContent = String(m || '').slice(0, 180);
+  $('toast').classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => $('toast').classList.remove('show'), 2600);
+}
+
+function go(v) {
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'v-' + v));
+  document.querySelectorAll('.pill-nav button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+  if (v === 'clip') loadClips();
+  if (v === 'alerts') loadAlerts();
+  if (v === 'files') loadFiles();
+  if (v === 'adb') loadAdb();
+  if (v === 'pair') { loadPair(); loadTunnel(); loadDevices(); }
+}
+
+async function setSize(sz) {
+  document.body.classList.toggle('mode-mini', sz === 'mini');
+  document.querySelectorAll('.size-pills button').forEach(b => b.classList.toggle('active', b.dataset.s === sz));
+  if (window.pywebview?.api?.set_layout) await window.pywebview.api.set_layout(sz);
+  else await api('/api/ui/resize', { size: sz });
+}
+
+async function quitAll() {
+  if (!confirm('Quit GlassBridge V6, System Tray, Dynamic Island, and Edge Dock completely?')) return;
+  if (window.pywebview?.api?.quit_app) { await window.pywebview.api.quit_app(); return; }
+  await api('/api/shutdown', {});
+  window.close();
+}
+
+// Hardware Controls (Zero-Lag Persistent Worker!)
+let volT = null, briT = null, pvolT = null;
+function onVol(v) { $('volVal').textContent = v + '%'; clearTimeout(volT); volT = setTimeout(() => api('/api/volume', { level: +v }), 35); }
+function onBri(v) { $('briVal').textContent = v + '%'; clearTimeout(briT); briT = setTimeout(() => api('/api/brightness', { level: +v }), 45); }
+function onPhoneVol(v) { $('phoneVolVal').textContent = v + '%'; clearTimeout(pvolT); pvolT = setTimeout(() => phoneCmd('volume', +v), 65); }
+function mediaAct(a) { api('/api/media', { action: a }); }
+async function powerAct(a) { const r = await api('/api/power', { action: a }); toast(r.message || r.error || 'Done'); }
+async function phoneCmd(action, value = null) { const r = await api('/api/phone/command', { action, value, device_id: ACTIVE_DEV }); toast(r.ok ? `Sent ${action} to phone` : (r.error || 'No phone connected')); }
+
+// Clipboard & Handoff
+async function loadClips() {
+  const r = await api('/api/clipboard');
+  const h = r.history || [];
+  if (h.length) $('liveClipBox').textContent = h[0].text;
+  $('clipList').innerHTML = h.length ? h.slice(0, 25).map(c => `
+    <div class="item" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+        <span class="badge">${esc(c.source)}</span> <span style="margin-left:6px;user-select:text">${esc(c.text)}</span>
+      </div>
+      <div class="row" style="flex-shrink:0">
+        <button class="btn sm" onclick="copyText(${JSON.stringify(c.text)})">Copy</button>
+        <button class="btn sm danger" onclick="api('/api/clipboard/delete',{id:${JSON.stringify(c.id)}}).then(loadClips)">✕</button>
+      </div>
+    </div>`).join('') : '<div class="sub">Clipboard history is empty.</div>';
+}
+async function pushClipNow() { const r = await api('/api/clipboard', { text: '' }); toast(r.ok ? 'PC clipboard beamed to phone!' : (r.error || 'Clipboard empty')); loadClips(); }
+async function sendQuickClip() { const t = $('quickClipIn').value.trim(); if (!t) return; await api('/api/clipboard', { text: t }); $('quickClipIn').value = ''; toast('Beamed to phone!'); loadClips(); }
+async function pushComposedClip() { const t = $('clipCompose').value.trim(); if (!t) return; await api('/api/clipboard', { text: t }); $('clipCompose').value = ''; toast('Beamed to phone!'); loadClips(); }
+async function sendHandoff() { const u = $('quickClipIn').value.trim(); if (!u.startsWith('http')) return toast('Enter an http:// or https:// URL first'); await api('/api/handoff', { url: u }); toast('Opening link on phone!'); }
+async function clearClips() { await api('/api/clipboard/clear', {}); loadClips(); toast('Cleared unpinned clips'); }
+async function unlockBgClip() { toast('Unlocking background clipboard via ADB…'); const r = await api('/api/adb/unlock_clipboard', {}); toast(r.message || r.error || 'Done'); }
+function copyText(t) { navigator.clipboard?.writeText(t); toast('Copied!'); }
+
+// Dynamic Island & Notifications
+async function loadAlerts() {
+  const r = await api('/api/phone/notifications');
+  const items = r.items || [];
+  $('alertList').innerHTML = items.length ? items.map(n => `
+    <div class="item">
+      <div class="row" style="justify-content:space-between;margin-bottom:4px">
+        <b>🫧 ${esc(n.app)} · ${esc(n.title || '')}</b>
+        <span class="sub">${esc(n.device || '')}</span>
+      </div>
+      <div class="sub" style="color:var(--text);margin-bottom:8px">${esc(n.text || 'Preview hidden')}</div>
+      <div class="row">
+        ${n.otp ? `<button class="btn sm pri" onclick="copyText('${esc(n.otp)}')">Copy OTP ${esc(n.otp)}</button>` : ''}
+        ${n.can_reply && n.key ? `<input class="inp" id="rep_${esc(n.key)}" placeholder="Quick reply…" style="flex:1;padding:5px 10px" /><button class="btn sm pri" onclick="sendReply('${esc(n.key)}','${esc(n.device_id||'')}')">Reply</button>` : ''}
+        ${n.key ? `<button class="btn sm danger" onclick="api('/api/phone/dismiss',{key:'${esc(n.key)}',device_id:'${esc(n.device_id||'')}' }).then(loadAlerts)">Dismiss</button>` : ''}
+      </div>
+    </div>`).join('') : '<div class="sub">No phone notifications received yet.</div>';
+}
+async function sendReply(key, did) {
+  const el = document.getElementById('rep_' + key);
+  if (!el || !el.value.trim()) return;
+  await api('/api/phone/reply', { key, text: el.value.trim(), device_id: did });
+  el.value = ''; toast('Quick reply delivered!');
+}
+async function testIsland() {
+  await api('/api/ui/island', { show: true, test: true });
+  await api('/api/phone/notify', { app: 'WhatsApp', title: 'Dynamic Island Preview', text: 'Hover to pause, drag anywhere on screen, or click Copy OTP 482910!', preview: true, can_reply: true, key: 'demo_island' });
+}
+async function setIslandPos(pos) { await api('/api/ui/island', { position: pos }); toast('Dynamic Island moved to ' + pos.replace('_', '-')); }
+
+// Files
+async function uploadFiles(list) {
+  for (const f of list) {
+    const h = { 'X-Filename': encodeURIComponent(f.name), 'X-Direction': 'to_phone' };
+    if (ACTIVE_DEV) h['X-Target-Device'] = ACTIVE_DEV;
+    const r = await fetch('/api/upload', { method: 'POST', headers: h, body: f }).then(x => x.json());
+    toast(r.ok ? `Sent ${f.name} to phone` : (r.error || 'Select a paired phone first'));
+  }
+  loadFiles();
+}
+async function loadFiles() {
+  const r = await api('/api/files');
+  const all = [...(r.from_phone || []), ...(r.to_phone || [])].slice(0, 30);
+  $('fileList').innerHTML = all.length ? all.map(f => `
+    <div class="item" style="display:flex;justify-content:space-between;align-items:center">
+      <div><b>${esc(f.name)}</b><div class="sub">${esc(f.size_fmt || '')} · ${esc(f.direction)}</div></div>
+      <button class="btn sm" onclick="api('/api/files/reveal',{name:${JSON.stringify(f.name)},direction:${JSON.stringify(f.direction)}})">Show</button>
+    </div>`).join('') : '<div class="sub">No transfers yet.</div>';
+}
+
+// ADB & scrcpy v5.2
+async function loadAdb() {
+  const r = await api('/api/adb/status');
+  $('adbStat').innerHTML = `ADB: <b>${r.adb_installed ? (r.adb_version || 'Ready') : 'Not installed'}</b> · scrcpy: <b>${r.scrcpy_installed ? (r.scrcpy_version || 'Ready') : 'Not installed'}</b> · Target: <b>${esc(r.active_serial || 'None')}</b>`;
+}
+async function launchMirror(mode) { const r = await api('/api/adb/mirror', { mode, quality: 'balanced' }); toast(r.message || r.error || 'Started'); }
+async function stopMirror() { await api('/api/adb/stop_mirror', {}); toast('Mirror stopped'); }
+async function adbShot() { const r = await api('/api/adb/screenshot', {}); toast(r.ok ? 'Saved ' + r.filename : (r.error || 'Connect ADB first')); }
+async function adbDiscover() { const r = await api('/api/adb/discover', {}); toast(r.output || 'Scan complete'); loadAdb(); }
+async function adbPair() {
+  const r = await api('/api/adb/pair', { address: $('adbAddr').value.trim(), code: $('adbCode').value.trim() });
+  toast(r.output || r.error || 'Pairing done'); loadAdb();
+}
+
+// Devices, Pair & Tunnel
+async function loadDevices() {
+  const r = await api('/api/devices');
+  const devs = r.devices || [];
+  const on = devs.filter(d => d.online);
+  $('connSub').textContent = on.length ? `Connected · ${on[0].device_name}` : 'Ready · Spatial Continuity';
+  if (!ACTIVE_DEV && devs.length) ACTIVE_DEV = devs[0].device_id;
+  $('phoneHubList').innerHTML = devs.length ? devs.map(d => `
+    <div class="item" style="display:flex;justify-content:space-between;align-items:center">
+      <div><b>${esc(d.device_name)}</b> <span class="badge ${d.online ? 'ok' : ''}">${d.online ? 'Online' : 'Saved'}</span><div class="sub">${esc(d.ip || '')} · ${esc(d.profile || 'personal')}</div></div>
+      <button class="btn sm ${d.device_id === ACTIVE_DEV ? 'pri' : ''}" onclick="ACTIVE_DEV='${esc(d.device_id)}';api('/api/devices/target',{device_id:'${esc(d.device_id)}'}).then(loadDevices)">${d.device_id === ACTIVE_DEV ? 'Active' : 'Select'}</button>
+    </div>`).join('') : '<div class="sub">No phones paired yet. Click <b>+ Pair Phone</b> to scan the QR code.</div>';
+  $('pairedDevicesList').innerHTML = $('phoneHubList').innerHTML;
+}
+async function loadPair() {
+  $('qrBox').innerHTML = await api('/api/qr.svg');
+  const info = await api('/api/info');
+  if (info.pair_code) $('pairCode').textContent = info.pair_code;
+}
+async function rotateCode(profile = '') {
+  const r = await api('/api/pair/rotate', profile ? { profile } : {});
+  if (r.code) $('pairCode').textContent = r.code;
+  loadPair();
+}
+async function loadTunnel() {
+  const r = await api('/api/tunnel/status');
+  const ts = r.tailscale || {};
+  $('tunnelBox').innerHTML = `Tailscale: <b>${ts.running ? 'Connected (' + esc(ts.ip) + ')' : 'Not Running'}</b> · Quick Tunnel: <b>${esc(r.tunnel_status || 'stopped')}</b> ${r.tunnel_url ? `<br/><span style="color:var(--accent)">${esc(r.tunnel_url)}</span>` : ''}`;
+}
+async function startTunnel() { toast('Starting Quick Tunnel…'); const r = await api('/api/tunnel/start', {}); toast(r.ok ? 'Live: ' + r.url : (r.error || 'Unavailable')); loadTunnel(); }
+async function stopTunnel() { await api('/api/tunnel/stop', {}); loadTunnel(); }
+
+// Glass Studio & Toggles
+function setTheme(t) { document.body.setAttribute('data-theme', t); api('/api/ui/glass', { theme_preset: t }); }
+let opT = null;
+function onWinOp(v) {
+  $('winOpVal').textContent = v + '%';
+  const op = +v / 100;
+  clearTimeout(opT);
+  opT = setTimeout(() => {
+    window.pywebview?.api?.set_glass('acrylic', document.body.getAttribute('data-theme') !== 'arctic', op);
+    api('/api/ui/glass', { glass_mode: 'acrylic', glass_opacity: op });
+  }, 50);
+}
+function onBlur(v) { $('blurVal').textContent = v + 'px'; document.documentElement.style.setProperty('--blur', v + 'px'); }
+function onRad(v) { $('radVal').textContent = v + 'px'; document.documentElement.style.setProperty('--radius', v + 'px'); }
+async function createShortcut() { const r = await api('/api/ui/shortcut', {}); toast(r.message || 'Shortcut created!'); }
+async function patchCfg(patch) { const r = await api('/api/config', patch); if (r.ok) CFG = r.config; toast('Saved'); }
+async function toggleLowPower() {
+  const r = await api('/api/state/low_power', { enabled: !CFG.low_power });
+  CFG.low_power = !!r.low_power;
+  document.body.classList.toggle('low-power', CFG.low_power);
+  $('lpBtn').textContent = CFG.low_power ? '⚡ Low Power: ON' : '⚡ Low Power';
+}
+
+const TOGGLES = [
+  ['auto_clip_sync', 'Auto Clipboard Sync', 'Watch Ctrl+C and push to phone instantly'],
+  ['block_sensitive_sync', 'Block Sensitive Clips', 'Skip passwords, private keys & cards'],
+  ['remote_input_enabled', '120Hz Wireless Trackpad', 'Native SendInput + UDP 8767'],
+  ['tray_notifications', 'Native Windows 11 Toasts', 'Post phone alerts to Action Center'],
+  ['island_enabled', 'iPhone Dynamic Island', 'Floating interactive notification pill'],
+  ['dock_enabled', 'macOS Magnifying Edge Dock', 'Hover screen edge for quick actions'],
+  ['start_with_windows', 'Start with Windows', 'Launch silently in system tray on boot'],
+  ['low_power', 'Low Power Standby', 'Reduces background polling & animations'],
+];
+$('allToggles').innerHTML = TOGGLES.map(([k, t, s]) => `
+  <div class="tg-row"><div><b>${t}</b><div class="sub">${s}</div></div>
+  <label class="sw"><input type="checkbox" id="t_${k}" onchange="patchCfg({${k}:this.checked})" /><span></span></label></div>`).join('');
+
+// Drag & Drop anywhere
+const dz = $('dz');
+window.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+window.addEventListener('dragleave', () => dz.classList.remove('over'));
+window.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer?.files?.length) uploadFiles(e.dataTransfer.files); });
+
+// Custom Right-Click Context Menu
+const ctx = $('ctx');
+document.addEventListener('click', () => ctx.classList.remove('show'));
+document.addEventListener('contextmenu', e => {
+  if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  e.preventDefault();
+  const items = [
+    ['📎 Send Files to Phone…', () => $('filePicker').click()],
+    ['📋 Sync PC Clipboard Now', pushClipNow],
+    ['🔓 Unlock Phone Background Clipboard', unlockBgClip],
+    ['✨ Preview Dynamic Island', testIsland],
+    ['🌙 Ghost Mirror (Screen Off)', () => launchMirror('ghost')],
+    ['🪟 Mini Pill Mode', () => setSize('mini')],
+    ['🪟 Full Command Center', () => setSize('full')],
+    ['⏻ Quit GlassBridge Completely', quitAll, true],
+  ];
+  ctx.innerHTML = '';
+  items.forEach(([lbl, fn, danger]) => {
+    const b = document.createElement('button');
+    if (danger) b.className = 'danger';
+    b.textContent = lbl;
+    b.onclick = () => { ctx.classList.remove('show'); fn(); };
+    ctx.appendChild(b);
+  });
+  ctx.style.left = Math.min(e.clientX, window.innerWidth - 220) + 'px';
+  ctx.style.top = Math.min(e.clientY, window.innerHeight - 300) + 'px';
+  ctx.classList.add('show');
+});
+
+// Live SSE Stream
+function connectSSE() {
+  const es = new EventSource('/api/events?kind=desktop');
+  es.addEventListener('devices', loadDevices);
+  es.addEventListener('presence', loadDevices);
+  es.addEventListener('clipboard', () => { loadClips(); toast('Clipboard synced!'); });
+  es.addEventListener('files', () => { loadFiles(); toast('File transfer updated'); });
+  es.addEventListener('phone_notification', e => { loadAlerts(); const n = JSON.parse(e.data); toast(`🫧 ${n.app}: ${n.title || n.text || 'Alert'}`); });
+  es.addEventListener('handoff', e => { const h = JSON.parse(e.data); toast('🌐 Handoff link: ' + h.url); });
+  es.onerror = () => { es.close(); setTimeout(connectSSE, 3000); };
+}
+
+(async function init() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('size')) document.body.classList.toggle('mode-mini', q.get('size') === 'mini');
+  if (q.get('view')) go(q.get('view'));
+  const info = await api('/api/info');
+  CFG = info.config || {};
+  TOGGLES.forEach(([k]) => { const el = $('t_' + k); if (el) el.checked = !!CFG[k]; });
+  $('tgIsland').checked = CFG.island_enabled !== false;
+  $('tgOtp').checked = !!CFG.otp_forwarding;
+  $('tgOtpAuto').checked = !!CFG.otp_auto_copy;
+  $('tgPriv').checked = !!CFG.notification_privacy;
+  const sys = await api('/api/system');
+  if (sys.ok) {
+    if (sys.volume >= 0) { $('volSl').value = sys.volume; $('volVal').textContent = sys.volume + '%'; }
+    if (sys.brightness >= 0) { $('briSl').value = sys.brightness; $('briVal').textContent = sys.brightness + '%'; }
+  }
+  loadDevices(); loadClips(); loadPair(); connectSSE();
+})();
+</script>
+</body>
+</html>

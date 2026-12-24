@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "host_id": "b1bfe5c679ad",
+  "port": 8765,
+  "device_name": "LAPTOP-0STML39I",
+  "preferred_ip": "",
+  "phone_ip": "",
+  "phone_port": 5555,
+  "adb_connection_mode": "tls",
+  "drop_dir": "D:\\AAA\\Tools\\GlassBridge_V6\\desktop\\Drops",
+  "theme": "obsidian",
+  "accent": "blue",
+  "glass_blur": 24,
+  "window_size": "full",
+  "glass_mode": "acrylic",
+  "glass_opacity": 1.0,
+  "iridescent_rim": true,
+  "theme_preset": "spatial",
+  "otp_forwarding": true,
+  "notification_bubble": true,
+  "notification_silent": false,
+  "notification_privacy": true,
+  "low_power": false,
+  "dock_enabled": true,
+  "island_enabled": true,
+  "island_position": "top_right",
+  "otp_auto_copy": true,
+  "glass_radius": 20,
+  "glass_tint": 0.42,
+  "dock_position": "right",
+  "dock_side": "right",
+  "dock_hover_ms": 140,
+  "dock_hide_ms": 900,
+  "dock_scale": 1.0,
+  "input_udp_port": 8766,
+  "auto_clip_sync": true,
+  "block_sensitive_sync": true,
+  "auto_adb_push": false,
+  "send_target": "and_bd3c1a1b97c5",
+  "internet_mode": true,
+  "desktop_profile": "personal",
+  "adb_notify_phone": true,
+  "auto_open_links": false,
+  "auto_reveal_files": false,
+  "tray_notifications": true,
+  "sound_effects": true,
+  "lan_discovery": true,
+  "global_hotkeys": true,
+  "start_with_windows": true,
+  "persist_clipboard": true,
+  "auto_adb_reconnect": false,
+  "allow_legacy_v2_token": false,
+  "legacy_token": "",
+  "remote_input_enabled": true,
+  "custom_apps": [
+    {
+      "name": "WhatsApp",
+      "pkg": "com.whatsapp"
+    },
+    {
+      "name": "Instagram",
+      "pkg": "com.instagram.android"
+    },
+    {
+      "name": "Telegram",
+      "pkg": "org.telegram.messenger"
+    },
+    {
+      "name": "Gallery",
+      "pkg": "com.coloros.gallery3d"
+    },
+    {
+      "name": "Camera",
+      "pkg": "com.oplus.camera"
+    },
+    {
+      "name": "Files",
+      "pkg": "com.coloros.filemanager"
+    }
+  ]
+}

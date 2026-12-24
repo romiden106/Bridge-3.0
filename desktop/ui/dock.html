@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>GlassBridge Edge Dock</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #080b14;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", sans-serif;
+    color: #f8fafc;
+  }
+  .dock {
+    width: 100%; height: 100%;
+    display: flex;
+    background:
+      radial-gradient(circle at 0% 20%, rgba(104, 236, 255, 0.20), transparent 55%),
+      radial-gradient(circle at 100% 90%, rgba(198, 138, 255, 0.18), transparent 55%),
+      rgba(10, 14, 24, 0.98);
+    border: 1px solid rgba(135, 228, 255, 0.34);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .rail {
+    width: 16px; flex-shrink: 0; display: grid; place-items: center;
+    background: linear-gradient(180deg, rgba(104, 236, 255, 0.35), rgba(198, 138, 255, 0.35));
+    cursor: pointer;
+  }
+  .pill-handle { width: 4px; height: 56px; border-radius: 99px; background: #fff; box-shadow: 0 0 12px #68ecff; }
+  .panel {
+    flex: 1; padding: 14px 12px; display: flex; flex-direction: column; gap: 8px;
+    opacity: 0; transition: opacity 0.18s;
+  }
+  body.expanded .panel { opacity: 1; }
+  .hdr { display: flex; align-items: center; justify-content: space-between; }
+  .hdr b { font-size: 13px; letter-spacing: -0.01em; }
+  .status { font-size: 11px; color: #7cebff; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drop {
+    border: 1.5px dashed rgba(124, 235, 255, 0.45); border-radius: 14px; padding: 14px 8px;
+    text-align: center; background: rgba(104, 236, 255, 0.08); cursor: pointer;
+    font-size: 11.5px; font-weight: 650; color: #d6f7ff; transition: all 0.18s;
+  }
+  .drop.over, .drop:hover { background: rgba(104, 236, 255, 0.22); transform: scale(1.02); }
+  .btn {
+    width: 100%; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.08);
+    color: #f8fafc; font-family: inherit; font-size: 12px; font-weight: 600;
+    padding: 8px 10px; border-radius: 12px; cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 8px;
+    transition: transform 0.18s cubic-bezier(0.22,1,0.36,1), background 0.16s, border-color 0.16s;
+  }
+  .btn:hover { background: rgba(104, 236, 255, 0.18); border-color: rgba(124, 235, 255, 0.45); transform: scale(1.04) translateX(-2px); }
+  .btn.pri { background: linear-gradient(135deg, rgba(14,165,233,0.55), rgba(139,92,246,0.55)); border-color: rgba(255,255,255,0.32); }
+  .foot { margin-top: auto; display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="dock" id="dock">
+  <div class="rail" title="Hover to open GlassBridge Dock"><div class="pill-handle"></div></div>
+  <div class="panel">
+    <div class="hdr"><b>GlassBridge V6</b><span id="dot" style="color:#4ade80">●</span></div>
+    <div class="status" id="st">Ready · Spatial Dock</div>
+    <div class="drop" id="dz" onclick="document.getElementById('fp').click()">
+      ↗ Drop Files to Phone
+      <input type="file" id="fp" multiple hidden onchange="sendFiles(this.files)" />
+    </div>
+    <button class="btn pri" onclick="window.pywebview?.api?.open_main('home')">🫧 Open Command Center</button>
+    <button class="btn" onclick="post('/api/clipboard',{text:''})">📋 Sync PC Clipboard</button>
+    <button class="btn" onclick="post('/api/adb/mirror',{mode:'ghost'})">🌙 Ghost Mirror (Off)</button>
+    <button class="btn" onclick="post('/api/adb/mirror',{mode:'normal'})">📱 Live Phone Mirror</button>
+    <button class="btn" onclick="post('/api/power',{action:'screenshot'})">📸 PC Shot → Phone</button>
+    <button class="btn" onclick="post('/api/phone/command',{action:'find_phone'})">🔔 Find My Phone</button>
+    <div class="foot">
+      <button class="btn" style="justify-content:center;padding:6px" onclick="post('/api/state/low_power',{})">⚡</button>
+      <button class="btn" style="justify-content:center;padding:6px" onclick="window.pywebview?.api?.hide_dock()">Hide</button>
+    </div>
+  </div>
+</div>
+<script>
+let hideT = null;
+const dock = document.getElementById('dock');
+function expand() {
+  clearTimeout(hideT);
+  document.body.classList.add('expanded');
+  window.pywebview?.api?.set_expanded(true);
+  refresh();
+}
+function collapse() {
+  hideT = setTimeout(() => {
+    document.body.classList.remove('expanded');
+    window.pywebview?.api?.set_expanded(false);
+  }, 450);
+}
+dock.addEventListener('mouseenter', expand);
+dock.addEventListener('mouseleave', collapse);
+
+async function post(p, b) {
+  const r = await fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(x => x.json()).catch(() => ({}));
+  document.getElementById('st').textContent = r.ok ? (r.message || 'Done!') : (r.error || 'Action sent');
+}
+async function refresh() {
+  const d = await fetch('/api/devices').then(x => x.json()).catch(() => null);
+  if (!d) return;
+  const on = (d.devices || []).filter(x => x.online);
+  document.getElementById('st').textContent = on.length ? `Connected · ${on[0].device_name}` : `${(d.devices||[]).length} paired · waiting`;
+}
+async function sendFiles(list) {
+  for (const f of list) {
+    document.getElementById('st').textContent = 'Sending ' + f.name;
+    await fetch('/api/upload', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(f.name), 'X-Direction': 'to_phone' }, body: f });
+  }
+  document.getElementById('st').textContent = 'Queued for Phone!';
+}
+const dz = document.getElementById('dz');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); expand(); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); sendFiles(e.dataTransfer.files); });
+</script>
+</body>
+</html>

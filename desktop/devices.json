@@ -1,0 +1,22 @@
+[
+  {
+    "device_id": "and_bd3c1a1b97c5",
+    "device_name": "RMX5061",
+    "platform": "android",
+    "salt": "de0d27353eff72de547529bb",
+    "token_hash": "2cbcba90f6a5222d0d564ab6a878f10783f7398e13471bcefec6e837790d309b",
+    "created_at": 1798082499,
+    "last_seen": 1798082847,
+    "last_ip": "10.249.30.72",
+    "permissions": {
+      "files": true,
+      "clipboard": false,
+      "remote_input": false,
+      "notifications": false,
+      "media_power": false
+    },
+    "profile": "studio",
+    "expires_at": 0,
+    "revoked": false
+  }
+]
